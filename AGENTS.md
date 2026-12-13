@@ -1,13 +1,26 @@
 # Maintaining rmlint-overlay
 
-- Use [Gentoo Overlay Standard v0.5](https://github.com/vovanbl411/gentoo-overlay-standard/blob/5a471980b05a351bf57b7b60e6ebf0b2a8aa46c8/STANDARD.md),
-  the official [rmlint releases](https://github.com/sahib/rmlint/releases), the
-  selected upstream source, and current Gentoo eclasses as sources of truth.
-- Work only in this overlay. Keep it independent and CLI-only. Update both
-  READMEs together. Stage 1 is manual; release automation is deferred to Stage 2.
-- Verify the release tag, full commit SHA and source archive before generating
-  the Manifest. Check the candidate with pkgcheck, Portage resolution, and an
-  isolated build and CLI smoke test where available. Review the final diff and
-  whitespace. Report skipped checks separately from passes.
-- Do not use privileges or change other overlays or active system configuration.
-  The owner reviews the candidate and controls signed commits and publication.
+## Sources of truth and scope
+
+- Follow [Gentoo Overlay Standard v0.5](https://github.com/vovanbl411/gentoo-overlay-standard/blob/5a471980b05a351bf57b7b60e6ebf0b2a8aa46c8/STANDARD.md),
+  the accepted `main` tree, [official releases](https://github.com/sahib/rmlint/releases),
+  selected upstream source and current Gentoo eclasses.
+- Work only in this independent overlay. Keep `app-misc/rmlint` CLI-only,
+  EAPI 8, `~amd64`. Retain current and previous stable releases (only the
+  initial 2.11.0 may stand alone). Keep both language versions in sync.
+- Seek owner approval for changes beyond routine rotation, including source,
+  dependency, license, build or retention policy, automation and GitHub settings.
+  Never use privileges or change active configuration or other overlays.
+
+## Automation and verification
+
+- Keep policy and release logic in the [local scripts](docs/AUTOMATION.en.md#source-map),
+  orchestration in `.github/workflows/` and focused offline tests in `tests/`.
+- Verify stable release, signed tag, full SHA and matching archives before
+  generating Manifest. Follow [local checks](docs/AUTOMATION.en.md#local-checks),
+  review the complete diff including new files and check whitespace.
+- For package updates verify Portage resolution, isolated build and CLI smoke
+  tests on the exact candidate. Report skipped checks separately from passes.
+- Only trusted Publish may create a candidate branch and Draft PR. Never
+  overwrite a branch or bypass CI. The owner controls recovery, signed commits,
+  [acceptance](docs/CI_AND_SECURITY.en.md#owner-acceptance) and merge.
