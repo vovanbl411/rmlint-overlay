@@ -32,7 +32,7 @@ class PublishTests(unittest.TestCase):
         stable.start()
         self.addCleanup(stable.stop)
         self.remote = self.temp / "remote.git"
-        subprocess.run(["git", "init", "--bare", "-q", str(self.remote)], check=True)
+        subprocess.run(["git", "init", "--object-format=sha256", "--bare", "-q", str(self.remote)], check=True)
         git(self.root, "remote", "add", "origin", str(self.remote))
         git(self.root, "push", "origin", "HEAD:refs/heads/main")
         git(self.root, "checkout", "--detach", self.base)
@@ -121,9 +121,25 @@ class PublishTests(unittest.TestCase):
                 publish.publication_preflight(self.root, {**self.env, **changed}, None)
             api.assert_not_called()
 
+    def test_overlay_and_upstream_identifiers_are_not_interchangeable(self):
+        evidence, candidate_patch = self.make_artifact()
+        for oid in (COMMIT, "g" * 64):
+            with self.subTest(oid=oid):
+                with self.assertRaisesRegex(OverlayPolicyError, "Invalid base SHA"):
+                    publish.verify_checkout(self.root, oid)
+                with self.assertRaisesRegex(OverlayPolicyError, "Invalid candidate tree"):
+                    self.stage({**evidence, "tree": oid}, candidate_patch)
+                with patch.object(publish, "git", return_value=f"{oid}\t{REF}\n".encode()), \
+                     self.assertRaisesRegex(OverlayPolicyError, "inconclusive"):
+                    publish.remote_ref(self.root, REF, None)
+        for field in ("target_commit_sha", "tag_object_sha"):
+            source = {**evidence["source"], field: self.base}
+            with self.subTest(field=field), self.assertRaisesRegex(OverlayPolicyError, "Invalid source identity"):
+                self.stage({**evidence, "source": source}, candidate_patch)
+
     def test_candidate_tree_or_patch_tampering_is_rejected(self):
         evidence, candidate_patch = self.make_artifact()
-        evidence["tree"] = "0" * 40
+        evidence["tree"] = "0" * 64
         with self.assertRaisesRegex(OverlayPolicyError, "Candidate tree"):
             self.stage(evidence, candidate_patch)
         self.assertIsNone(publish.remote_ref(self.root, REF, None))
@@ -163,7 +179,7 @@ class PublishTests(unittest.TestCase):
 
     def test_changed_base_rejects_candidate_before_apply(self):
         evidence, candidate_patch = self.make_artifact()
-        evidence["base"] = "c" * 40
+        evidence["base"] = "c" * 64
         with self.assertRaisesRegex(OverlayPolicyError, "identity"):
             self.stage(evidence, candidate_patch)
         self.assertEqual(git(self.root, "status", "--porcelain"), b"")
@@ -187,7 +203,7 @@ class PublishTests(unittest.TestCase):
             with self.assertRaisesRegex(OverlayPolicyError, "conflicts"):
                 publish.publish_candidate(self.root, tag, tree, evidence, None)
         with self.assertRaisesRegex(OverlayPolicyError, "Remote main differs"):
-            publish.publish_candidate(self.root, tag, tree, {**evidence, "base": "c" * 40}, None)
+            publish.publish_candidate(self.root, tag, tree, {**evidence, "base": "c" * 64}, None)
         self.assertIsNone(publish.remote_ref(self.root, REF, None))
 
     def test_closed_pr_does_not_block_creation_or_retry(self):

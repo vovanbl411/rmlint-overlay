@@ -33,7 +33,7 @@ def copy_overlay(root, versions=("5.5.0", "5.6.0")):
     for name in ("README.md", "README.en.md"):
         (root / name).write_text(f"<!-- rmlint-versions:start -->\n{rows}<!-- rmlint-versions:end -->\n")
     (root / "scripts").mkdir()
-    git(root, "init", "-q")
+    git(root, "init", "--object-format=sha256", "-q")
     git(root, "add", "-A")
     git(root, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
     return git(root, "rev-parse", "HEAD").decode().strip()

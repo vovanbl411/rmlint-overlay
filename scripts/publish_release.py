@@ -12,7 +12,7 @@ from pathlib import Path
 
 from overlay_policy import OverlayPolicyError, parse_version, validate_overlay, version_text
 from prepare_release import PACKAGING_FILES, candidate_ebuild, pinned_commit, source_url, stable_release, upstream_tag
-from release_handoff import MANIFEST, SHA, DIGEST, distfile, ebuild, verify_manifest, canonical_version, git, read_artifact, require, verify_candidate_index, verify_checkout
+from release_handoff import MANIFEST, SHA, GIT_OID, DIGEST, distfile, ebuild, verify_manifest, canonical_version, git, read_artifact, require, verify_candidate_index, verify_checkout
 from watch_release import gh_api
 
 REPOSITORY = "vovanbl411/rmlint-overlay"
@@ -45,7 +45,7 @@ def remote_ref(root: Path, ref: str, git_env: dict[str, str] | None) -> str | No
     result = git(root, "ls-remote", "--refs", "origin", ref, env=git_env)
     if not result:
         return None
-    match = re.fullmatch(rb"([0-9a-f]{40})\t" + re.escape(ref.encode()) + rb"\n", result)
+    match = re.fullmatch(rb"([0-9a-f]{64})\t" + re.escape(ref.encode()) + rb"\n", result)
     if not match:
         raise OverlayPolicyError(f"Remote returned inconclusive state for {ref}.")
     return match[1].decode("ascii")
@@ -125,7 +125,7 @@ def stage_candidate(root: Path, evidence: dict, patch: bytes, env: dict) -> tupl
     changes = source.get("packaging_changes")
     require(isinstance(changes, dict) and set(changes) == set(PACKAGING_FILES)
             and all(value in {"unchanged", "modified"} for value in changes.values()), "Invalid packaging evidence.")
-    require(isinstance(evidence["tree"], str) and SHA.fullmatch(evidence["tree"]), "Invalid candidate tree.")
+    require(isinstance(evidence["tree"], str) and GIT_OID.fullmatch(evidence["tree"]), "Invalid candidate tree.")
     verify_checkout(root, env["GITHUB_SHA"])
     state = validate_overlay(root)
     require(parse_version(version) > state.current.version, "Candidate is not newer than the base.")

@@ -15,6 +15,7 @@ from overlay_policy import OverlayPolicyError, parse_version, version_text
 
 MANIFEST = Path("app-misc/rmlint/Manifest")
 ARCHIVE_LIMIT = 1024 * 1024
+GIT_OID = re.compile(r"[0-9a-f]{64}")
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -39,7 +40,7 @@ def git(root: Path, *args: str, env: dict | None = None, input: bytes | None = N
 
 
 def verify_checkout(root: Path, sha: str) -> None:
-    require(bool(SHA.fullmatch(sha)), "Invalid base SHA.")
+    require(bool(GIT_OID.fullmatch(sha)), "Invalid base SHA.")
     require(git(root, "rev-parse", "HEAD").decode().strip() == sha, "Checkout differs from base.")
     require(not git(root, "status", "--porcelain", "--untracked-files=all"), "Checkout is not clean.")
 
